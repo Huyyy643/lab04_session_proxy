@@ -1,0 +1,55 @@
+=== 1. Read-Your-Writes: ghi S1, doc ngay S2 con cu ===
+[CLIENT] Write Name='Alice' -> S1 ACK | V_write=[1, 0, 0]
+[CLIENT] Read Name -> S2 Clock=[0, 0, 0]
+[PROXY] Validation Failed! S2 Clock [0, 0, 0] < Session [1, 0, 0]
+[PROXY] Fetching missing Write Set (Name='Alice') from S1 -> Applying to S2
+[S2] State Updated to [1, 0, 0]
+[S2] Read Executed -> Returns 'Alice' | V_read=[1, 0, 0]
+
+=== 2. Ghi lien tiep o hai replica, doc o replica thu ba ===
+[CLIENT] Write Name='Alice' -> S2 ACK | V_write=[0, 1, 0]
+[PROXY] Validation Failed! S1 Clock [0, 0, 0] < Session [0, 1, 0]
+[PROXY] Fetching missing Write Set (Name='Alice') from S2 -> Applying to S1
+[S1] State Updated to [0, 1, 0]
+[CLIENT] Write Name='Bob' -> S1 ACK | V_write=[1, 1, 0]
+[CLIENT] Read Name -> S3 Clock=[0, 0, 0]
+[PROXY] Validation Failed! S3 Clock [0, 0, 0] < Session [1, 1, 0]
+[PROXY] Fetching missing Write Set (Name='Alice') from S1 -> Applying to S3
+[PROXY] Fetching missing Write Set (Name='Bob') from S1 -> Applying to S3
+[S3] State Updated to [1, 1, 0]
+[S3] Read Executed -> Returns 'Bob' | V_read=[1, 1, 0]
+
+=== 3. Monotonic Reads: nguoi khac ghi, client doc S1 roi chuyen sang S3 ===
+[WRITER] Write Price='v1' -> S1 ACK | V_write=[1, 0, 0]
+[WRITER] Write Price='v2' -> S1 ACK | V_write=[2, 0, 0]
+[READER] Read Price -> S1 Clock=[2, 0, 0]
+[S1] Read Executed -> Returns 'v2' | V_read=[2, 0, 0]
+[SYSTEM] Doc thang S3 khong qua proxy: 'v1' (lui ve qua khu)
+[READER] Read Price -> S3 Clock=[1, 0, 0]
+[PROXY] Validation Failed! S3 Clock [1, 0, 0] < Session [2, 0, 0]
+[PROXY] Fetching missing Write Set (Price='v2') from S1 -> Applying to S3
+[S3] State Updated to [2, 0, 0]
+[S3] Read Executed -> Returns 'v2' | V_read=[2, 0, 0]
+
+=== 4. Stall: replica duy nhat giu write set tam mat ket noi ===
+[CLIENT] Write Name='Carol' -> S1 ACK | V_write=[1, 0, 0]
+[SYSTEM] S1 offline
+[CLIENT] Read Name -> S2 Clock=[0, 0, 0]
+[PROXY] Validation Failed! S2 Clock [0, 0, 0] < Session [1, 0, 0]
+[PROXY] No reachable replica has the write set -> STALL
+[SYSTEM] S1 online again
+[PROXY] Fetching missing Write Set (Name='Carol') from S1 -> Applying to S2
+[S2] State Updated to [1, 0, 0]
+[S2] Read Executed -> Returns 'Carol' | V_read=[1, 0, 0]
+[SYSTEM] S1, S2 offline
+[CLIENT] Read Name -> S3 Clock=[0, 0, 0]
+[PROXY] Validation Failed! S3 Clock [0, 0, 0] < Session [1, 0, 0]
+[PROXY] No reachable replica has the write set -> STALL
+[PROXY] Timeout: S3 cannot satisfy session guarantees -> bao loi, khong tra du lieu cu
+
+=== 5. Hoi tu: sau khi nhan ban ngam xong, 3 replica giong nhau ===
+[CLIENT_A] Write Name='from-A' -> S1 ACK | V_write=[1, 0, 0]
+[CLIENT_B] Write Name='from-B' -> S3 ACK | V_write=[0, 0, 1]
+[SYSTEM] S1, S2, S3 = [('from-B', [1, 0, 1]), ('from-B', [1, 0, 1]), ('from-B', [1, 0, 1])]
+
+[SYSTEM] Read-Your-Writes and Monotonic Reads Guarantees Preserved!
